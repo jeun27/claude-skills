@@ -4,13 +4,24 @@ This repository contains all of Bryan's Claude Code skills for the FlowAgentOS p
 
 ## What's Inside
 
-### Custom Skills (FHL-specific)
-- **agent-teams** — Multi-agent workflow orchestration templates
-- **fork** — Repository forking and context preservation  
-- **pr** — Pull request best practices and workflows
+### 🔵 Claude Skills (160+)
+**Public skills** in `public-skills/` directory:
+- **Custom project skills**: agent-teams, fork, pr
+- **Design & editing**: graphify, distill, clarify, polish, critique, extract
+- **Development**: backend-patterns, frontend-design, golang-patterns, python-patterns, java-coding-standards, rust-patterns, kotlin-patterns, laravel-patterns, django-patterns, springboot-patterns
+- **Testing & QA**: e2e-testing, tdd-workflow, django-tdd, springboot-tdd, laravel-tdd, pytest-patterns
+- **Workflow tools**: verify-before-push, daily-briefing, investigate, learn
+- **Browser & automation**: browser-use-cli, browser-use-cloud, browser-use-open-source, browser-use-remote
+- **Plus 100+ more** language-specific patterns, MCP servers, database patterns, etc.
 
-### Public Skills (curated collection)
-The `public-skills/` directory contains a curated set of frequently-used public skills. Additionally, **gstack** (the main public skills framework) is installed separately — see installation below.
+**Also includes**: gstack (main public skills framework) — installed from GitHub
+
+### 🟠 Agent Skills (127)
+**Design system & editing skills** in `agents-skills/` directory:
+- **Text editing**: adapt, animate, arrange, bolder, clarify, colorize, critique, delight, distill, extract, harden, normalize, onboard, optimize, overdrive, polish, quieter, teach-impeccable, typeset, ui-ux-pro-max
+- **Development workflows**: agent-sort, agent-introspection-debugging, ai-regression-testing, council, ruthless-mentor, skill-stocktake, taste-skill, strategic-compact, verification-loop
+- **Source command tools**: 40+ specialized CLI commands for code review, builds, testing, refactoring, etc.
+- **And more** specialized development automation tools
 
 ## Quick Start
 

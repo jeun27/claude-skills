@@ -2,7 +2,7 @@
 set -e
 
 # Claude Skills Setup Script
-# This installs all of Bryan's custom and public Claude Code skills globally
+# This installs ALL of Bryan's custom, public, and agent skills globally
 # Run once: bash ~/claude-skills-repo/install.sh
 
 echo ""
@@ -13,8 +13,9 @@ echo ""
 # Get the directory where this script is located
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-# Create ~/.claude/skills if it doesn't exist
+# Create skill directories if they don't exist
 mkdir -p ~/.claude/skills
+mkdir -p ~/.agents/skills
 
 # Colors
 GREEN='\033[0;32m'
@@ -31,36 +32,41 @@ else
   echo -e "${GREEN}✓${NC} gstack installed"
 fi
 
-# Install custom skills
+# Install public skills (160+)
 echo ""
-echo -e "${BLUE}→${NC} Installing custom skills..."
-if [ -d "$SCRIPT_DIR/custom-skills" ]; then
-  cp -r "$SCRIPT_DIR/custom-skills"/* ~/.claude/skills/
-  echo -e "${GREEN}✓${NC} Custom skills installed (agent-teams, fork, pr)"
-else
-  echo -e "${YELLOW}⚠${NC} No custom-skills directory found"
-fi
-
-# Install public skills
-echo ""
-echo -e "${BLUE}→${NC} Installing curated public skills..."
+echo -e "${BLUE}→${NC} Installing 160+ public skills..."
 if [ -d "$SCRIPT_DIR/public-skills" ]; then
   cp -r "$SCRIPT_DIR/public-skills"/* ~/.claude/skills/
-  SKILL_COUNT=$(ls -d ~/.claude/skills/*/ 2>/dev/null | wc -l)
-  echo -e "${GREEN}✓${NC} Public skills installed ($SKILL_COUNT skills total)"
+  echo -e "${GREEN}✓${NC} Public skills installed"
 else
   echo -e "${YELLOW}⚠${NC} No public-skills directory found"
 fi
+
+# Install agent skills (127)
+echo ""
+echo -e "${BLUE}→${NC} Installing 127 agent/design skills..."
+if [ -d "$SCRIPT_DIR/agents-skills" ]; then
+  cp -r "$SCRIPT_DIR/agents-skills"/* ~/.agents/skills/
+  echo -e "${GREEN}✓${NC} Agent skills installed"
+else
+  echo -e "${YELLOW}⚠${NC} No agents-skills directory found"
+fi
+
+# Count total
+TOTAL_CLAUDE=$(ls -d ~/.claude/skills/*/ 2>/dev/null | wc -l)
+TOTAL_AGENTS=$(ls -d ~/.agents/skills/*/ 2>/dev/null | wc -l)
 
 # Verify installation
 echo ""
 echo -e "${GREEN}✅ Installation Complete!${NC}"
 echo ""
-echo "Skills installed at: $HOME/.claude/skills/"
+echo "Skills installed:"
+echo "  • ~/.claude/skills/ ($TOTAL_CLAUDE skills)"
+echo "  • ~/.agents/skills/ ($TOTAL_AGENTS skills)"
 echo ""
 echo "Next steps:"
 echo "  1. Restart Claude Code"
-echo "  2. Try using a skill: /agent-teams or /pr"
+echo "  2. Try using a skill: /agent-teams, /pr, /graphify, /qa, /ship"
 echo ""
 echo "For help: open $SCRIPT_DIR/README.md"
 echo ""
