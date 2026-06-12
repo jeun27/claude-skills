@@ -1,0 +1,29 @@
+# Dependencies
+node_modules/
+.venv/
+venv/
+env/
+
+# IDE/Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Temporary files
+*.tmp
+.cache/
+dist/
+
+# Large binary files (if any)
+*.zip
+*.tar.gz
+
+# Local environment overrides
+.env.local
+.env.*.local
