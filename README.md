@@ -1,3 +1,5 @@
+> **Moved.** This repo now lives in [jeun27/company-ops/tools/claude-skills](https://github.com/jeun27/company-ops/tree/main/tools/claude-skills) (moved 2026-12-02, history kept). Make changes there; this repo is read-only from now on and will be archived after a one-week soak (about 9 Dec 2026).
+
 # Claude Code Skills Repository
 
 This repository contains all of Bryan's Claude Code skills for the FlowAgentOS project — both custom-built and curated public ones. Use this to sync skills across your team.
