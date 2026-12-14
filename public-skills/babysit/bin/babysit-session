@@ -1,0 +1,220 @@
+#!/usr/bin/env python3
+"""babysit-session — spawn, watch, read and continue real background Claude Code sessions.
+
+  babysit-session spawn  <name> <cwd> <prompt>     start `claude --bg` in <cwd>; prints ID= SESSION= NAME=
+  babysit-session run    <name> <paste-block>      parse `cd "<dir>" && claude "<prompt>"`, then spawn
+  babysit-session resume <id|uuid> <prompt>        continue a finished session (a copy that carries its context)
+  babysit-session state  <id|uuid>                 working | done | blocked | stopped | gone
+  babysit-session wait   <id|uuid> [poll-seconds]  print each state change; exit 0 done · 2 blocked · 3 stopped/gone
+  babysit-session last   <id|uuid>                 last assistant text of the session's transcript
+  babysit-session block  <id|uuid>                 last fenced `claude …` paste block inside that text
+  babysit-session list                             every bg session, one line each
+  babysit-session stop   <id|uuid>...              stop those sessions
+
+Every spawn runs with --dangerously-skip-permissions, AskUserQuestion removed, and the
+autonomy directive appended to the system prompt. BABYSIT_MODEL overrides the model.
+"""
+import glob
+import json
+import os
+import re
+import shlex
+import subprocess
+import sys
+import time
+
+HOME = os.path.expanduser("~")
+DIRECTIVE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "references", "autonomy.md")
+TERMINAL = {"done", "blocked", "gone", "stopped"}
+STALE_IDLE_SECONDS = 180  # idle + transcript untouched this long = the turn is over, whatever a hung hook says
+
+
+def die(msg, code=1):
+    print(f"babysit-session: {msg}", file=sys.stderr)
+    sys.exit(code)
+
+
+def agents():
+    out = subprocess.run(["claude", "agents", "--json", "--all"], capture_output=True, text=True)
+    try:
+        return [a for a in json.loads(out.stdout or "[]") if a.get("kind") == "background"]
+    except json.JSONDecodeError:
+        die(f"claude agents returned no JSON: {out.stderr.strip()[:200]}")
+
+
+def find(ref):
+    """Resolve a short id, a session uuid, or a name (latest wins) to its agents row."""
+    rows = [a for a in agents() if ref in (a.get("id"), a.get("sessionId"), a.get("name"))]
+    if not rows:
+        return None
+    return sorted(rows, key=lambda a: a.get("startedAt") or 0)[-1]
+
+
+def state(ref):
+    """Daemon state, with one correction: a session that is idle and has already printed its
+    BABYSIT: line is done even if a hanging Stop hook keeps the daemon saying `working`."""
+    row = find(ref)
+    if row is None:
+        return "gone"
+    s = row.get("state") or row.get("status") or "unknown"
+    if s in ("gone", "stopped") or row.get("status") != "idle":
+        return s
+    try:
+        path = transcript(row["sessionId"])
+        if "BABYSIT:" in last_text(row["sessionId"]):
+            return "done"  # the stage said so; the daemon's blocked/working label is a guess
+        if s not in TERMINAL and time.time() - os.path.getmtime(path) > STALE_IDLE_SECONDS:
+            return "done"  # turn ended, hooks never reported back, nothing written since
+    except FileNotFoundError:
+        pass  # a fresh session has no transcript for its first seconds; trust the daemon
+    return s
+
+
+def transcript(ref):
+    row = find(ref)
+    sid = row["sessionId"] if row else ref
+    hits = glob.glob(os.path.join(HOME, ".claude", "projects", "*", f"{sid}.jsonl"))
+    if not hits:
+        raise FileNotFoundError(f"no transcript for {ref}")
+    return hits[0]
+
+
+def last_text(ref):
+    """Text of the last assistant message that carried any text block."""
+    groups, order, system = {}, [], []
+    with open(transcript(ref)) as fh:
+        for line in fh:
+            try:
+                rec = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if rec.get("type") == "system" and isinstance(rec.get("content"), str):
+                system.append(rec["content"])
+            if rec.get("type") != "assistant":
+                continue
+            msg = rec.get("message") or {}
+            content = msg.get("content")
+            if not isinstance(content, list):
+                continue
+            key = msg.get("id") or rec.get("uuid")
+            texts = [c.get("text", "") for c in content if c.get("type") == "text"]
+            if not texts:
+                continue
+            if key not in groups:
+                order.append(key)
+                groups[key] = []
+            groups[key].extend(texts)
+    if not order:
+        return ("[system] " + "\n".join(system[-3:])).strip() if system else ""
+    return "\n".join(groups[order[-1]]).strip()
+
+
+FENCE = re.compile(r"```[a-zA-Z]*\n(.*?)```", re.S)
+
+
+def last_block(ref):
+    text = last_text(ref)
+    blocks = [b.strip() for b in FENCE.findall(text) if "claude" in b]
+    return blocks[-1] if blocks else ""
+
+
+def parse_block(block):
+    """`cd "<dir>" && claude <flags...> "<prompt>"` → (dir, prompt). Tolerates a bare `claude "..."`."""
+    line = " ".join(l.strip() for l in block.strip().splitlines() if l.strip())
+    try:
+        toks = shlex.split(line)
+    except ValueError as e:
+        die(f"cannot parse paste block: {e}")
+    cwd = os.getcwd()
+    if toks[:1] == ["cd"] and len(toks) >= 4 and toks[2] == "&&":
+        cwd, toks = os.path.expanduser(toks[1]), toks[3:]
+    if not toks or toks[0] != "claude":
+        die(f"paste block does not invoke claude: {line[:160]}")
+    prompt = [t for t in toks[1:] if not t.startswith("-")]
+    if not prompt:
+        die("paste block has no prompt")
+    return cwd, prompt[-1]
+
+
+def spawn(name, cwd, prompt, resume=None):
+    if not os.path.isdir(cwd):
+        die(f"cwd does not exist: {cwd}")
+    if not os.path.isfile(DIRECTIVE):
+        die(f"autonomy directive missing: {DIRECTIVE}")
+    cmd = ["claude", "--bg", "--dangerously-skip-permissions", "--disallowedTools", "AskUserQuestion",
+           "--append-system-prompt-file", DIRECTIVE, "--name", name]
+    if resume:
+        cmd += ["--resume", resume]  # with flags this is a fresh copy carrying the whole transcript
+    if os.environ.get("BABYSIT_MODEL"):
+        cmd += ["--model", os.environ["BABYSIT_MODEL"]]
+    cmd.append(prompt)
+    out = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True)
+    m = re.search(r"backgrounded · ([a-z0-9]+)", out.stdout + out.stderr)
+    if not m:
+        die(f"spawn failed: {(out.stdout + out.stderr).strip()[:400]}")
+    short = m.group(1)
+    for _ in range(20):
+        row = find(short)
+        if row:
+            print(f"ID={short}\nSESSION={row['sessionId']}\nNAME={row.get('name') or name}\nCWD={cwd}")
+            return
+        time.sleep(0.5)
+    print(f"ID={short}\nSESSION=unknown\nNAME={name}\nCWD={cwd}")
+
+
+def wait(ref, poll):
+    seen = None
+    while True:
+        s = state(ref)
+        if s != seen:
+            print(f"state {s} {ref}", flush=True)
+            seen = s
+        if s in TERMINAL:
+            sys.exit({"done": 0, "blocked": 2, "gone": 3, "stopped": 3}[s])
+        time.sleep(poll)
+
+
+def main(argv):
+    if len(argv) < 2:
+        print(__doc__)
+        sys.exit(1)
+    op, args = argv[1], argv[2:]
+    if op == "spawn" and len(args) == 3:
+        spawn(args[0], os.path.expanduser(args[1]), args[2])
+    elif op == "run" and len(args) == 2:
+        cwd, prompt = parse_block(args[1])
+        spawn(args[0], cwd, prompt)
+    elif op == "resume" and len(args) == 2:
+        row = find(args[0]) or die(f"no such session: {args[0]}")
+        cwd = row.get("cwd") if row.get("cwd") and os.path.isdir(row["cwd"]) else os.getcwd()
+        spawn(row.get("name") or "babysit", cwd, args[1], resume=row["sessionId"])
+    elif op == "state" and len(args) == 1:
+        print(state(args[0]))
+    elif op == "wait" and args:
+        wait(args[0], float(args[1]) if len(args) > 1 else 20)
+    elif op == "last" and len(args) == 1:
+        print(last_text(args[0]))
+    elif op == "block" and len(args) == 1:
+        b = last_block(args[0])
+        if not b:
+            sys.exit(1)
+        print(b)
+    elif op == "list":
+        for a in sorted(agents(), key=lambda a: a.get("startedAt") or 0):
+            print(f"{a.get('id')}  {a.get('state') or a.get('status')}  {a.get('name')}  {a.get('cwd')}")
+    elif op == "stop" and args:
+        for ref in args:
+            row = find(ref)
+            if row:
+                subprocess.run(["claude", "stop", row["id"]], capture_output=True, text=True)
+                print(f"stopped {row['id']} {row.get('name')}")
+    else:
+        print(__doc__)
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    try:
+        main(sys.argv)
+    except FileNotFoundError as e:
+        die(str(e))

@@ -1,0 +1,4 @@
+interface:
+  display_name: "JEUN Plan Closure"
+  short_description: "Verify every original plan obligation closed"
+  default_prompt: "Use $jeunc to reconcile this build against its original plan."

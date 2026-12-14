@@ -1,4 +1,30 @@
-> **Moved.** This repo now lives in [jeun27/company-ops/tools/claude-skills](https://github.com/jeun27/company-ops/tree/main/tools/claude-skills) (moved 2026-12-02, history kept). Make changes there; this repo is read-only from now on and will be archived after a one-week soak (about 9 Dec 2026).
+> **Public.** Anyone can install these. Start with the `/jeun` review chain below.
+
+## The /jeun chain (start here)
+
+Bryan's build-and-review workflow, in `public-skills/`:
+
+| Skill | What it does |
+|---|---|
+| `/jeun` | Full pre-ship review: codex second opinion + engineering pass + code review, every finding checked against the code, confirmed bugs fixed |
+| `/jeunp` | Plan a feature, run the plan through `/jeun`, hand off to a build session |
+| `/jeuni` | Build a plan, then run it through `/jeun` |
+| `/jeunr` | Split a big plan into parallel sessions |
+| `/jeunc` | Check the finished build against every item in the plan |
+| `/babysit` | Run the whole chain on its own, plan to merged |
+| `/fable-mode` | The careful five-step working style the others rely on |
+| `/round-table` | Several agents debate a hard decision and vote |
+| `/session-handoff` | Clean end-of-session summary for the next session |
+
+Install just these:
+
+```bash
+git clone https://github.com/jeun27/claude-skills.git ~/claude-skills
+cd ~/claude-skills/public-skills
+cp -rn jeun jeunp jeuni jeunr jeunc babysit fable-mode round-table session-handoff ~/.claude/skills/
+```
+
+Then restart Claude Code. `/jeun` uses the `codex` CLI for its second opinion if you have it, and skips that part if not. Some checks in `/jeun` are written for Bryan's FlowHighLevel repo and simply won't apply elsewhere.
 
 # Claude Code Skills Repository
 
@@ -29,8 +55,9 @@ This repository contains all of Bryan's Claude Code skills for the FlowAgentOS p
 
 ### First-Time Setup
 
-1. **Make sure the repo is private on GitHub**, then:
+1. Clone the repo and run the installer:
    ```bash
+   git clone https://github.com/jeun27/claude-skills.git ~/claude-skills-repo
    bash ~/claude-skills-repo/install.sh
    ```
 
@@ -52,11 +79,11 @@ This repository contains all of Bryan's Claude Code skills for the FlowAgentOS p
 
 If Bryan shared this repo with you:
 
-1. Ask Bryan to add you as a collaborator on GitHub (if private)
+1. The repo is public, so no invite is needed.
 
 2. Run setup once:
    ```bash
-   git clone https://github.com/YOUR_USERNAME/claude-skills.git ~/claude-skills-temp
+   git clone https://github.com/jeun27/claude-skills.git ~/claude-skills-temp
    bash ~/claude-skills-temp/install.sh
    ```
 
@@ -132,5 +159,5 @@ bash ~/claude-skills-temp/install.sh
 ---
 
 **Created for the FlowAgentOS team.** 
-Repository: https://github.com/YOUR_USERNAME/claude-skills (PRIVATE)
-Last updated: June 2026.
+Repository: https://github.com/jeun27/claude-skills (public)
+Last updated: December 2026.
